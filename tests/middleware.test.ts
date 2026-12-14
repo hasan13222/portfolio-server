@@ -32,11 +32,18 @@ describe("verifyToken", () => {
     expect(res.status).toBe(401);
   });
 
-  it("rejects a token signed with another secret", async () => {
+  it("401s for a token signed with another secret", async () => {
     const bad = jwt.sign({ email: "u@example.com", role: "user" }, "other");
     const res = await request(makeApp()).get("/bearer").set("Authorization", `Bearer ${bad}`);
-    expect(res.status).toBe(500);
-    expect(res.body.success).toBe(false);
+    expect(res.status).toBe(401);
+    expect(res.body).toMatchObject({ success: false, message: "You are not authorized" });
+  });
+
+  it("401s for an expired token", async () => {
+    await seedUser();
+    const expired = jwt.sign({ email: "u@example.com", role: "user" }, "test-secret", { expiresIn: -10 });
+    const res = await request(makeApp()).get("/bearer").set("Authorization", `Bearer ${expired}`);
+    expect(res.status).toBe(401);
   });
 
   it("404s when the user in the token no longer exists", async () => {
