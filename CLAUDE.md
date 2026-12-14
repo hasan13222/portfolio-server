@@ -1,0 +1,57 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+The REST backend (`/api/...`) for two other repos that sit next to this one:
+- **portfolio** (Next.js public site) reads every content endpoint through `getData()`, which takes the response's `data` field.
+- **portfolio-dashboard** (Vite + React admin) reads and writes the same endpoints through RTK Query (`src/redux/api/*`), and logs in through `/api/auth/login`.
+
+**The response shape is a contract with both clients.** Changing a status code, a field name or the `{ success, statusCode, message, data }` envelope can break them. Update the tests on purpose when you change the contract, and say which client is affected.
+
+Deployed on Vercel (`vercel.json` serves `dist/server.js`; Vercel runs the build).
+
+## Commands
+
+```bash
+npm run dev            # ts-node-dev with reload, needs .env (DB_URL etc.)
+npm run build          # tsc -> dist/ (compiles src/ only)
+npm run lint           # ESLint 9 flat config (eslint.config.mjs) over src/ and tests/
+npm run typecheck      # tsc -p tsconfig.check.json (src + tests, no emit)
+npm test               # Vitest, offline, in-memory MongoDB
+npm run test:coverage  # same, with coverage thresholds
+```
+
+**Testing rules:**
+- Before finishing a task that changes code, run `npm run lint`, `npm run typecheck` and `npm test`, and fix any failures. CI (`.github/workflows/ci.yml`) runs lint, typecheck, `test:coverage` and build on every PR and push to `main`.
+- Tests live in `tests/` and run against the real `app` from `src/app.ts` with supertest. `tests/setup.ts` starts a `mongodb-memory-server` per test file, empties every collection after each test, and sets the env vars (`ACCESS_TOKEN_SECRET_KEY=test-secret`, `SALT=4`) before the config loads. Never point tests at a real database.
+- A feature or bug fix isn't done without tests. For a bug fix, first add a test that reproduces it.
+- The list modules (education, experience, skills, projects) share one contract suite, `describeCrudModule` in `tests/helpers/crud.ts`. A new list module should get a `describeCrudModule(...)` call in `tests/crud.modules.test.ts`.
+- Coverage thresholds are in `vitest.config.ts`. Don't lower them to make CI pass; write the missing tests.
+- Known bugs are pinned as `it.fails(...)` with a `KNOWN BUG` comment. When you fix one, turn it into a plain `it(...)`.
+
+## Architecture
+
+Express 4 + Mongoose 8 + TypeScript (CommonJS). `src/server.ts` connects to Mongo and listens; `src/app.ts` builds and exports the app without listening, which is what tests import.
+
+- **Modules** in `src/app/modules/<name>/`: `*.route.ts` → `*.controller.ts` (wraps handlers in `catchAsync`, replies with `sendResponse`) → `*.service.ts` (Mongoose calls) → `*.model.ts`. Routers are mounted in `src/app/routes/index.ts`.
+- **List modules** (`/education`, `/experience`, `/skills`, `/projects`): `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id`.
+- **Single-document modules** (`/about/personal-details`, `/dashboard/summary`): `GET` returns the one document; `POST` creates it the first time and updates it after that.
+- **Auth** (`/auth/register`, `/auth/login`): bcrypt + JWT (`{ email, role }`, no expiry). `verifyToken(...roles)` (Bearer header) and `verifyCookieToken(...roles)` (`token` cookie) are in `src/app/middleware/auth.ts`.
+- **Errors:** throw `AppError(status, message)`. `globalErrorHandler` turns zod errors, Mongoose `ValidationError` and `CastError` into 400s with `errorSources: [{ path, message }]`; anything else uses `err.statusCode` or 500.
+- **CORS** allowlist is in `src/app.ts` (dashboard and portfolio hosts plus localhost 5173/3000). A new client host has to be added there; `tests/app.test.ts` pins the list.
+
+## Contract quirks (current behaviour, pinned by tests)
+
+- GET endpoints answer **201**, not 200.
+- `sendResponse` replaces the message with `"Data not Found"` when `data` is `null` or `[]`.
+- `PATCH` returns the document **before** the update (`findByIdAndUpdate` without `{ new: true }`).
+- `DELETE` of an unknown id is a 200 with `data: null`.
+- Experience `end_date` is declared `[String, Date]`, which Mongoose stores as an **array of strings** (`"Present"` → `["Present"]`).
+
+## Security gaps to know about
+
+- **No route uses `verifyToken`.** Every write endpoint and `/auth/register` is open to anyone. Adding auth means the dashboard must send the token, so change both repos together.
+- `/auth/register` and `/auth/login` return the password hash in `data` (pinned with `it.fails` in `tests/auth.test.ts`).
+- `validateRequest` does `console.log(req)` and no route uses it yet.

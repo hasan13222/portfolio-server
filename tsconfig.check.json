@@ -1,0 +1,6 @@
+{
+  // Typecheck src and tests together; the build (tsconfig.json) only compiles src.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "noEmit": true },
+  "include": ["src", "tests", "vitest.config.ts"]
+}
