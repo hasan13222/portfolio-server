@@ -6,8 +6,8 @@ import { StatusCodes } from "http-status-codes";
 
 const signup = catchAsync(async (req: Request, res: Response) => {
     const result = await AuthServices.createUserIntoDB(req.body);
-    const data = Object.assign(result);
-    delete data.password;
+    // `delete` on a mongoose document is a no-op; strip the hash from a plain copy.
+    const { password: _password, ...data } = result.toObject();
     sendResponse(res, {
       status: StatusCodes.CREATED,
       message: 'User registered successfully',

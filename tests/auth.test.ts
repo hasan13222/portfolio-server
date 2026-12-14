@@ -1,13 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 import app from "../src/app";
+import { seedOwner } from "./helpers/auth";
 
 const creds = { name: "Admin", email: "admin@example.com", password: "s3cret!", phone: "0100" };
-const register = (body: Record<string, unknown> = creds) => request(app).post("/api/auth/register").send(body);
 
 describe("POST /api/auth/register", () => {
-  it("creates a user with role 'user' and a hashed password", async () => {
+  let auth: string;
+  beforeEach(async () => {
+    auth = await seedOwner();
+  });
+  const register = (body: Record<string, unknown> = creds) =>
+    request(app).post("/api/auth/register").set("Authorization", auth).send(body);
+
+  it("needs a token, so strangers can't create accounts", async () => {
+    const res = await request(app).post("/api/auth/register").send(creds);
+    expect(res.status).toBe(401);
+  });
+
+  it("creates a user with role 'user'", async () => {
     const res = await register({ ...creds, role: "admin" });
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ email: creds.email, role: "user" });
@@ -20,40 +32,51 @@ describe("POST /api/auth/register", () => {
     expect(res.body.success).toBe(false);
   });
 
-  // KNOWN BUG: `delete data.password` does nothing on a mongoose document, so the hash is returned.
-  it.fails("does not return the password hash", async () => {
+  it("does not return the password hash", async () => {
     const res = await register();
-    expect(res.body.data.password).toBeUndefined();
+    expect(res.body.data).not.toHaveProperty("password");
   });
 });
 
 describe("POST /api/auth/login", () => {
+  beforeEach(async () => {
+    const auth = await seedOwner();
+    await request(app).post("/api/auth/register").set("Authorization", auth).send(creds);
+  });
+  const login = (body: object) => request(app).post("/api/auth/login").send(body);
+
   it("returns a JWT carrying email and role", async () => {
-    await register();
-    const res = await request(app).post("/api/auth/login").send({ email: creds.email, password: creds.password });
+    const res = await login({ email: creds.email, password: creds.password });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ success: true, message: "User Logged In successfully" });
     const payload = jwt.verify(res.body.token, "test-secret") as jwt.JwtPayload;
     expect(payload).toMatchObject({ email: creds.email, role: "user" });
   });
 
+  it("the returned token can write", async () => {
+    const { body } = await login({ email: creds.email, password: creds.password });
+    const res = await request(app)
+      .post("/api/skills")
+      .set("Authorization", `Bearer ${body.token}`)
+      .send({ title: "Go", description: "lang", type: "backend" });
+    expect(res.status).toBe(201);
+  });
+
   it("404s for an unknown email", async () => {
-    const res = await request(app).post("/api/auth/login").send({ email: "nobody@example.com", password: "x" });
+    const res = await login({ email: "nobody@example.com", password: "x" });
     expect(res.status).toBe(404);
     expect(res.body.message).toBe("User not found");
   });
 
   it("400s for a wrong password", async () => {
-    await register();
-    const res = await request(app).post("/api/auth/login").send({ email: creds.email, password: "wrong" });
+    const res = await login({ email: creds.email, password: "wrong" });
     expect(res.status).toBe(400);
     expect(res.body.message).toBe("Password not matched");
   });
 
-  // KNOWN BUG: the user is loaded with select('+password') and sent back as-is.
-  it.fails("does not return the password hash", async () => {
-    await register();
-    const res = await request(app).post("/api/auth/login").send({ email: creds.email, password: creds.password });
-    expect(res.body.data.password).toBeUndefined();
+  it("does not return the password hash", async () => {
+    const res = await login({ email: creds.email, password: creds.password });
+    expect(res.body.data).toMatchObject({ email: creds.email });
+    expect(res.body.data).not.toHaveProperty("password");
   });
 });

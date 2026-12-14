@@ -36,6 +36,12 @@ export const globalErrorHandler: ErrorRequestHandler = (
       statusCode = StatusCodes.BAD_REQUEST;
     }
 
+    // Bad signature, malformed or expired token (jsonwebtoken errors).
+    if (err?.name === 'JsonWebTokenError' || err?.name === 'TokenExpiredError') {
+      message = 'You are not authorized';
+      statusCode = StatusCodes.UNAUTHORIZED;
+    }
+
     if (err?.name === 'CastError') {
       errorSources = handleCastError(err);
       message = 'Invalid Id';

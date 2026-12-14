@@ -39,7 +39,9 @@ Express 4 + Mongoose 8 + TypeScript (CommonJS). `src/server.ts` connects to Mong
 - **List modules** (`/education`, `/experience`, `/skills`, `/projects`): `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id`.
 - **Single-document modules** (`/about/personal-details`, `/dashboard/summary`): `GET` returns the one document; `POST` creates it the first time and updates it after that.
 - **Auth** (`/auth/register`, `/auth/login`): bcrypt + JWT (`{ email, role }`, no expiry). `verifyToken(...roles)` (Bearer header) and `verifyCookieToken(...roles)` (`token` cookie) are in `src/app/middleware/auth.ts`.
-- **Errors:** throw `AppError(status, message)`. `globalErrorHandler` turns zod errors, Mongoose `ValidationError` and `CastError` into 400s with `errorSources: [{ path, message }]`; anything else uses `err.statusCode` or 500.
+- **Every write route (POST/PATCH/DELETE) requires `verifyToken()`**, and so does `/auth/register`, so only a logged-in user can create accounts. GETs and `/auth/login` stay public: the portfolio site reads without a token. Any role may write, because register always creates `role: "user"` (the owner's account included). A new write route must add `verifyToken()` and a "without a token is 401" test; `describeCrudModule` already includes one. Tests get a token from `seedOwner()` in `tests/helpers/auth.ts`.
+- Register and login strip `password` from `data` (`toObject()` + destructure; `delete` on a mongoose document does nothing).
+- **Errors:** throw `AppError(status, message)`. `globalErrorHandler` turns zod errors, Mongoose `ValidationError` and `CastError` into 400s with `errorSources: [{ path, message }]`, and jsonwebtoken errors (bad signature, malformed, expired) into 401; anything else uses `err.statusCode` or 500.
 - **CORS** allowlist is in `src/app.ts` (dashboard and portfolio hosts plus localhost 5173/3000). A new client host has to be added there; `tests/app.test.ts` pins the list.
 
 ## Contract quirks (current behaviour, pinned by tests)
@@ -52,6 +54,6 @@ Express 4 + Mongoose 8 + TypeScript (CommonJS). `src/server.ts` connects to Mong
 
 ## Security gaps to know about
 
-- **No route uses `verifyToken`.** Every write endpoint and `/auth/register` is open to anyone. Adding auth means the dashboard must send the token, so change both repos together.
-- `/auth/register` and `/auth/login` return the password hash in `data` (pinned with `it.fails` in `tests/auth.test.ts`).
+- Tokens never expire (`jwt.sign` ignores `ACCESS_TOKEN_EXPIRY_TIME`). Adding an expiry needs the dashboard to handle a 401 by sending the user back to login.
+- Login answers 404 for an unknown email and 400 for a wrong password, which tells an attacker which emails exist.
 - `validateRequest` does `console.log(req)` and no route uses it yet.

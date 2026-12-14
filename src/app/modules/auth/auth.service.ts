@@ -39,7 +39,9 @@ const loginAuth = async (payload: any) => {
 
   const token = jwt.sign(jwtPayload, (config.access_token_secret as string));
 
-  return { user, token };
+  // The user was loaded with select('+password'); never send the hash back.
+  const { password: _password, ...safeUser } = user.toObject();
+  return { user: safeUser, token };
 };
 
 
