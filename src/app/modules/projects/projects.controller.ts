@@ -41,9 +41,30 @@ const getProject = catchAsync(async (req: Request, res: Response) => {
     data: result,
   });
 });
+
+const getAllProjects = catchAsync(async (req: Request, res: Response) => {
+  const result = await projectServices.getAllProjectsFromDb();
+  sendResponse(res, {
+    status: StatusCodes.CREATED,
+    message: "Project Retrieved successfully",
+    data: result,
+  });
+});
+
+const reorderProjects = catchAsync(async (req: Request, res: Response) => {
+  const result = await projectServices.reorderProjectsInDb(req.body.ids);
+  sendResponse(res, {
+    status: StatusCodes.OK,
+    message: "Projects reordered successfully",
+    data: result,
+  });
+});
+
 export const projectController = {
   addProject,
   getProject,
+  getAllProjects,
+  reorderProjects,
   updateProject,
   deleteProject
 };
