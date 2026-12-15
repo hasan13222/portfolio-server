@@ -57,3 +57,9 @@ Express 4 + Mongoose 8 + TypeScript (CommonJS). `src/server.ts` connects to Mong
 - Tokens never expire (`jwt.sign` ignores `ACCESS_TOKEN_EXPIRY_TIME`). Adding an expiry needs the dashboard to handle a 401 by sending the user back to login.
 - Login answers 404 for an unknown email and 400 for a wrong password, which tells an attacker which emails exist.
 - `validateRequest` does `console.log(req)` and no route uses it yet.
+
+## Git workflow
+
+- **Never commit or push automatically.** Before any `git commit`, `git push` or `gh pr create`, stop, show what will be committed or pushed, and ask the user for explicit consent. Approval for one commit or push does not carry over to the next.
+- **Never merge.** Do not run `git merge`, `gh pr merge`, or any API/MCP call that merges a branch or pull request. The user merges themselves. When work is ready, say so and leave the merge to them.
+- A global PreToolUse hook (`~/.claude/hooks/block-merge.sh`) enforces the no-merge rule, and the user-level `~/.claude/settings.json` requires a permission prompt for `git commit`, `git push` and `gh pr create`.
