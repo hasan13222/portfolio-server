@@ -6,6 +6,9 @@ import { notFoundHandler } from "./app/middleware/notFoundHandler";
 import { globalErrorHandler } from "./app/middleware/globalErrorHander";
 const app: Application = express();
 
+// Vercel sits one proxy hop in front of the app; trust it so req.ip is the visitor's IP (used by rate limits).
+app.set("trust proxy", 1);
+
 // cors middleware
 const corsOptions = {
   origin: ["http://localhost:5173", "http://localhost:3000", "https://portfolio-project-dashboard.vercel.app", "https://admirable-douhua-9246c6.netlify.app",],
