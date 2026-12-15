@@ -10,7 +10,7 @@ The REST backend (`/api/...`) for two other repos that sit next to this one:
 
 **The response shape is a contract with both clients.** Changing a status code, a field name or the `{ success, statusCode, message, data }` envelope can break them. Update the tests on purpose when you change the contract, and say which client is affected.
 
-Deployed on Vercel (`vercel.json` serves `dist/server.js`; Vercel runs the build).
+Deployed on Vercel from GitHub. `vercel.json` points `@vercel/node` at `src/server.ts`, which it compiles itself. With a `builds` key Vercel ignores the project's build command, so never point it at `dist/`: `dist/` is gitignored, a git deploy has no such file, and every route 404s.
 
 ## Commands
 
