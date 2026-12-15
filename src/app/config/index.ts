@@ -12,4 +12,11 @@ export default {
   access_token_expires_in: process.env.ACCESS_TOKEN_EXPIRY_TIME,
   refresh_token_expires_in: process.env.ACCESS_TOKEN_EXPIRY_TIME,
   stripe_secret: process.env.STRIPE_SECRET_KEY,
+  // Contact form mail (Gmail SMTP with an App Password).
+  smtp_host: process.env.SMTP_HOST || 'smtp.gmail.com',
+  smtp_port: Number(process.env.SMTP_PORT) || 465,
+  smtp_user: process.env.SMTP_USER,
+  smtp_pass: process.env.SMTP_PASS,
+  contact_to_email: process.env.CONTACT_TO_EMAIL || process.env.SMTP_USER,
+  contact_from_name: process.env.CONTACT_FROM_NAME || 'Portfolio',
 };

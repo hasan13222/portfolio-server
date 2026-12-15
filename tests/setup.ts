@@ -7,6 +7,11 @@ process.env.NODE_ENV = "test";
 process.env.SALT = "4";
 process.env.ACCESS_TOKEN_SECRET_KEY = "test-secret";
 process.env.ACCESS_TOKEN_EXPIRY_TIME = "1h";
+// Contact mail: nodemailer is mocked in tests/contact.test.ts, so these never reach a real server.
+process.env.SMTP_USER = "site@example.com";
+process.env.SMTP_PASS = "app-password";
+process.env.CONTACT_TO_EMAIL = "owner@example.com";
+process.env.CONTACT_FROM_NAME = "Portfolio";
 
 let mongo: MongoMemoryServer;
 

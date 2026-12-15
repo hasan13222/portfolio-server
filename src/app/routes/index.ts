@@ -6,6 +6,7 @@ import { educationRoutes } from "../modules/education/education.route";
 import { experienceRoutes } from "../modules/experience/experience.route";
 import { skillRoutes } from "../modules/skills/skills.route";
 import { projectRoutes } from "../modules/projects/projects.route";
+import { contactRoutes } from "../modules/contact/contact.route";
 
 const router = express.Router();
 
@@ -37,6 +38,10 @@ const moduleRouters = [
   {
     path: "/projects",
     routes: projectRoutes,
+  },
+  {
+    path: "/contact",
+    routes: contactRoutes,
   },
 ];
 
