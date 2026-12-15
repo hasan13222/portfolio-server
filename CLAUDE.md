@@ -37,6 +37,7 @@ Express 4 + Mongoose 8 + TypeScript (CommonJS). `src/server.ts` connects to Mong
 
 - **Modules** in `src/app/modules/<name>/`: `*.route.ts` → `*.controller.ts` (wraps handlers in `catchAsync`, replies with `sendResponse`) → `*.service.ts` (Mongoose calls) → `*.model.ts`. Routers are mounted in `src/app/routes/index.ts`.
 - **List modules** (`/education`, `/experience`, `/skills`, `/projects`): `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id`.
+- **Projects visibility and order:** each project has `isActive` (default `true`) and `order` (lower first, ties by `_id`). The public `GET /projects` returns only projects whose `isActive` is not `false` (legacy documents without the field count as active), sorted by order: that is what the portfolio site shows. `GET /projects/all` (token) returns every project for the dashboard. `PATCH /projects/reorder` (token, zod via `validateRequest`) takes `{ ids }` naming every project exactly once, sets `order` to each index, and returns the full sorted list; anything else is a 400. A new project gets `max(order) + 1`. Hide/show goes through the plain `PATCH /:id` with `{ isActive }`. `/reorder` must stay registered before `/:id`.
 - **Single-document modules** (`/about/personal-details`, `/dashboard/summary`): `GET` returns the one document; `POST` creates it the first time and updates it after that.
 - **Auth** (`/auth/register`, `/auth/login`): bcrypt + JWT (`{ email, role }`, no expiry). `verifyToken(...roles)` (Bearer header) and `verifyCookieToken(...roles)` (`token` cookie) are in `src/app/middleware/auth.ts`.
 - **Every write route (POST/PATCH/DELETE) requires `verifyToken()`**, and so does `/auth/register`, so only a logged-in user can create accounts. GETs, `/auth/login` and `POST /contact` stay public: the portfolio site reads without a token. Any role may write, because register always creates `role: "user"` (the owner's account included). A new write route must add `verifyToken()` and a "without a token is 401" test; `describeCrudModule` already includes one. Tests get a token from `seedOwner()` in `tests/helpers/auth.ts`.
@@ -57,7 +58,6 @@ Express 4 + Mongoose 8 + TypeScript (CommonJS). `src/server.ts` connects to Mong
 
 - Tokens never expire (`jwt.sign` ignores `ACCESS_TOKEN_EXPIRY_TIME`). Adding an expiry needs the dashboard to handle a 401 by sending the user back to login.
 - Login answers 404 for an unknown email and 400 for a wrong password, which tells an attacker which emails exist.
-- `validateRequest` does `console.log(req)` and no route uses it yet.
 
 ## Git workflow
 
