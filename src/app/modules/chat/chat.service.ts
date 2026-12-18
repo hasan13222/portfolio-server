@@ -15,7 +15,14 @@ export const CHAT_SYSTEM_PROMPT = `You are the assistant on Jamil Hasan's portfo
 export const CHAT_FALLBACK_REPLY =
   "Sorry, I couldn't put an answer together for that. Try asking another way, or use the contact form to reach Jamil directly.";
 
-const answer = async (messages: ChatMessage[], model?: LanguageModel) => {
+/*
+ * Longest wait for the whole answer, all steps included. Below the Vercel function limit
+ * (maxDuration in src/server.ts) and the site widget's 30 s cutoff, so a slow provider gets
+ * our own 503 (with CORS headers) instead of a gateway timeout the browser reports as CORS.
+ */
+export const CHAT_TIMEOUT_MS = 25_000;
+
+const answer = async (messages: ChatMessage[], model?: LanguageModel, timeoutMs = CHAT_TIMEOUT_MS) => {
   // ES module only: loaded with import() (see chat.model-registry.ts).
   const { generateText, isStepCount } = await import("ai");
   const chatModel = model ?? (await getChatModel());
@@ -29,6 +36,7 @@ const answer = async (messages: ChatMessage[], model?: LanguageModel) => {
       stopWhen: isStepCount(5),
       maxOutputTokens: 1000,
       maxRetries: 1,
+      abortSignal: AbortSignal.timeout(timeoutMs),
     })
     // Token use per question (all steps added up), to watch against the provider's free-tier limits.
     const { inputTokens, outputTokens, totalTokens } = result.totalUsage
@@ -41,7 +49,7 @@ const answer = async (messages: ChatMessage[], model?: LanguageModel) => {
     const reply = result.text.trim()
     return { reply: reply || CHAT_FALLBACK_REPLY }
   } catch (err) {
-    // Provider errors (quota used up, network, bad key) shouldn't leak details to visitors.
+    // Provider errors (quota used up, network, bad key, timeout) shouldn't leak details to visitors.
     console.error("chat: model call failed", err);
     throw new AppError(StatusCodes.SERVICE_UNAVAILABLE, "Chat is busy right now, please try again shortly");
   }
