@@ -8,7 +8,7 @@ const holder = vi.hoisted(() => ({ model: undefined as unknown }));
 vi.mock("../src/app/modules/chat/chat.model-registry", () => ({ getChatModel: () => holder.model }));
 
 import app from "../src/app";
-import { CHAT_FALLBACK_REPLY } from "../src/app/modules/chat/chat.service";
+import { CHAT_FALLBACK_REPLY, CHAT_TIMEOUT_MS, chatServices } from "../src/app/modules/chat/chat.service";
 import {
   MAX_TEXT_CHARS,
   MAX_TOOL_ITEMS,
@@ -127,6 +127,27 @@ describe("POST /api/chat", () => {
     expect(res.body.message).toBe("Chat is busy right now, please try again shortly");
     expect(JSON.stringify(res.body)).not.toContain("abc123");
     spy.mockRestore();
+  });
+
+  it("gives up on a slow model and answers 503 'busy'", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Never answers on its own; rejects only when the request is aborted.
+    const slow = new MockLanguageModelV4({
+      doGenerate: ({ abortSignal }) =>
+        new Promise((_resolve, reject) => abortSignal?.addEventListener("abort", () => reject(abortSignal.reason))),
+    });
+    const started = Date.now();
+    await expect(chatServices.answer(question("Hi").messages as never, slow, 50)).rejects.toMatchObject({
+      statusCode: 503,
+      message: "Chat is busy right now, please try again shortly",
+    });
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(slow.doGenerateCalls).toHaveLength(1); // a timeout isn't retried
+    spy.mockRestore();
+  });
+
+  it("stops before the Vercel limit and the site's 30 s cutoff", () => {
+    expect(CHAT_TIMEOUT_MS).toBeLessThan(30_000);
   });
 
   it.each([

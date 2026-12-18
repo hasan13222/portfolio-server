@@ -1,17 +1,21 @@
 import app from './app';
-import config from './app/config';
+import appConfig from './app/config';
 import mongoose from 'mongoose';
 import { Server } from 'http';
+
+// Read by Vercel at build time: allow up to 60 s per request (the chat's model calls can be slow).
+// The chat stops itself sooner (CHAT_TIMEOUT_MS in chat.service.ts).
+export const config = { maxDuration: 60 };
 
 let server: Server;
 main().catch((err) => console.log(err));
 
 async function main() {
   try {
-    await mongoose.connect(config.database_url as string);
+    await mongoose.connect(appConfig.database_url as string);
 
-    server = app.listen(config.port, () => {
-      console.log(`Portfolio is listening on port ${config.port}`);
+    server = app.listen(appConfig.port, () => {
+      console.log(`Portfolio is listening on port ${appConfig.port}`);
     });
   } catch (error) {
     console.log({
