@@ -26,9 +26,18 @@ const answer = async (messages: ChatMessage[], model: LanguageModel = getChatMod
       stopWhen: isStepCount(5),
       maxOutputTokens: 1000,
       maxRetries: 1,
-    });
-    const reply = result.text.trim();
-    return { reply: reply || CHAT_FALLBACK_REPLY };
+    })
+    // Token use per question (all steps added up), to watch against the provider's free-tier limits.
+    const { inputTokens, outputTokens, totalTokens } = result.totalUsage
+    console.info("chat: usage", {
+      steps: result.steps.length,
+      inputTokens,
+      outputTokens,
+      totalTokens,
+    })
+    const reply = result.text.trim()
+    console.log("chat: reply", { reply })
+    return { reply: reply || CHAT_FALLBACK_REPLY }
   } catch (err) {
     // Provider errors (quota used up, network, bad key) shouldn't leak details to visitors.
     console.error("chat: model call failed", err);

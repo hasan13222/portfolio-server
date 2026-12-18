@@ -13,6 +13,19 @@ import { skillServices } from "../skills/skills.service";
  * and no free-form query, so a visitor can't reach users, contact messages or hidden projects.
  */
 
+/*
+ * Size caps on what goes back to the model. Tool results are resent on every later step,
+ * so a very long description or a big list would grow every request as the database grows.
+ */
+export const MAX_TOOL_ITEMS = 30;
+export const MAX_TEXT_CHARS = 500;
+
+/** Shortens text over MAX_TEXT_CHARS, ending it with an ellipsis. Anything else passes through. */
+export const clip = <T>(value: T): T | string =>
+  typeof value === "string" && value.length > MAX_TEXT_CHARS ? `${value.slice(0, MAX_TEXT_CHARS - 1)}…` : value;
+
+const capList = <T>(items: T[]) => items.slice(0, MAX_TOOL_ITEMS);
+
 const includes = (value: unknown, needle: string) =>
   typeof value === "string" && value.toLowerCase().includes(needle.toLowerCase());
 
@@ -29,8 +42,11 @@ export const getProjects = async ({ keyword }: { keyword?: string }) => {
     live_link: p.live_link,
     code_link: p.code_link ?? null,
   }));
-  if (!keyword) return projects;
-  return projects.filter((p) => includes(p.name, keyword) || includes(p.description, keyword) || includes(p.features, keyword));
+  // Filter on the full text, then cap and clip what the model sees.
+  const matches = keyword
+    ? projects.filter((p) => includes(p.name, keyword) || includes(p.description, keyword) || includes(p.features, keyword))
+    : projects;
+  return capList(matches).map((p) => ({ ...p, description: clip(p.description), features: clip(p.features) }));
 };
 
 export const getSkills = async ({ type }: { type?: string }) => {
@@ -39,11 +55,12 @@ export const getSkills = async ({ type }: { type?: string }) => {
     type: s.type,
     description: s.description,
   }));
-  return type ? skills.filter((s) => includes(s.type, type)) : skills;
+  const matches = type ? skills.filter((s) => includes(s.type, type)) : skills;
+  return capList(matches).map((s) => ({ ...s, description: clip(s.description) }));
 };
 
 export const getExperience = async () =>
-  (await experienceServices.getExperienceFromDb()).map((e) => ({
+  capList(await experienceServices.getExperienceFromDb()).map((e) => ({
     company: e.company,
     designation: e.designation,
     start_date: day(e.start_date),
@@ -52,7 +69,7 @@ export const getExperience = async () =>
   }));
 
 export const getEducation = async () =>
-  (await educationServices.getEducationFromDb()).map((e) => ({
+  capList(await educationServices.getEducationFromDb()).map((e) => ({
     institution: e.institution,
     course: e.course,
     start_date: day(e.start_date),
@@ -68,7 +85,7 @@ export const getAbout = async () => {
   return {
     name: details?.name ?? null,
     title: details?.title ?? null,
-    description: details?.description ?? null,
+    description: clip(details?.description ?? null),
     nationality: details?.nationality ?? null,
     study: details?.study ?? null,
     degree: details?.degree ?? null,
@@ -76,7 +93,7 @@ export const getAbout = async () => {
     freelance: details?.freelance ?? null,
     headline: summary?.title ?? null,
     subtitle: summary?.subtitle ?? null,
-    summary: summary?.description ?? null,
+    summary: clip(summary?.description ?? null),
   };
 };
 

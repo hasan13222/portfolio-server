@@ -9,7 +9,16 @@ vi.mock("../src/app/modules/chat/chat.model-registry", () => ({ getChatModel: ()
 
 import app from "../src/app";
 import { CHAT_FALLBACK_REPLY } from "../src/app/modules/chat/chat.service";
-import { getAbout, getEducation, getExperience, getProjects, getSkills } from "../src/app/modules/chat/chat.tools";
+import {
+  MAX_TEXT_CHARS,
+  MAX_TOOL_ITEMS,
+  clip,
+  getAbout,
+  getEducation,
+  getExperience,
+  getProjects,
+  getSkills,
+} from "../src/app/modules/chat/chat.tools";
 import { Project } from "../src/app/modules/projects/projects.model";
 import { Skill } from "../src/app/modules/skills/skills.model";
 import { Experience } from "../src/app/modules/experience/experience.model";
@@ -42,6 +51,8 @@ const question = (content: string) => ({ messages: [{ role: "user", content }] }
 const projectBase = { picture: "https://img.example/p.png", live_link: "https://live.example" };
 
 beforeEach(() => {
+  // The service logs token usage on every answer; keep test output quiet.
+  vi.spyOn(console, "info").mockImplementation(() => {});
   holder.model = new MockLanguageModelV4({ doGenerate: textStep("Hello from the mock") });
 });
 
@@ -86,6 +97,15 @@ describe("POST /api/chat", () => {
     expect(prompt[0]).toMatchObject({ role: "system" });
     expect(JSON.stringify(prompt[0])).toContain("Jamil Hasan's portfolio");
     expect(prompt.slice(1).map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+  });
+
+  it("logs the token usage of all steps added together", async () => {
+    const spy = vi.spyOn(console, "info").mockImplementation(() => {});
+    holder.model = new MockLanguageModelV4({
+      doGenerate: [toolStep("get_skills", {}), textStep("Jamil knows React.")],
+    });
+    await ask(question("What's his stack?"));
+    expect(spy).toHaveBeenCalledWith("chat: usage", { steps: 2, inputTokens: 20, outputTokens: 10, totalTokens: 30 });
   });
 
   it("answers with a fixed fallback when the model returns no text", async () => {
@@ -215,5 +235,76 @@ describe("chat tools", () => {
     expect(await getAbout()).toMatchObject({ name: null, headline: null });
     expect(await getProjects({})).toEqual([]);
     expect(await getExperience()).toEqual([]);
+  });
+
+  it("clip shortens text over the limit and leaves the rest alone", () => {
+    const long = "x".repeat(MAX_TEXT_CHARS + 50);
+    expect(clip(long)).toHaveLength(MAX_TEXT_CHARS);
+    expect(clip(long)).toMatch(/…$/);
+    expect(clip("short")).toBe("short");
+    expect(clip("y".repeat(MAX_TEXT_CHARS))).toBe("y".repeat(MAX_TEXT_CHARS));
+    expect(clip(null)).toBeNull();
+  });
+
+  it("list tools return at most MAX_TOOL_ITEMS items and clip long descriptions", async () => {
+    const long = "React ".repeat(200);
+    const extra = MAX_TOOL_ITEMS + 5;
+    await Project.create(
+      Array.from({ length: extra }, (_, i) => ({ ...projectBase, name: `P${i}`, description: long, features: long, order: i })),
+    );
+    await Skill.create(Array.from({ length: extra }, (_, i) => ({ title: `S${i}`, type: "Frontend", description: long })));
+    await Experience.create(
+      Array.from({ length: extra }, (_, i) => ({
+        company: `C${i}`,
+        designation: "Dev",
+        start_date: new Date("2020-01-01"),
+        end_date: "Present",
+      })),
+    );
+    await Education.create(
+      Array.from({ length: extra }, (_, i) => ({
+        institution: `U${i}`,
+        course: "CSE",
+        start_date: new Date("2018-01-01"),
+        end_date: new Date("2022-01-01"),
+      })),
+    );
+
+    const projects = await getProjects({});
+    expect(projects).toHaveLength(MAX_TOOL_ITEMS);
+    expect(projects[0].name).toBe("P0");
+    expect(projects[0].description).toHaveLength(MAX_TEXT_CHARS);
+    expect(projects[0].features).toHaveLength(MAX_TEXT_CHARS);
+    // The keyword filter still searches the full text, then caps the matches.
+    expect(await getProjects({ keyword: "react" })).toHaveLength(MAX_TOOL_ITEMS);
+
+    const skills = await getSkills({});
+    expect(skills).toHaveLength(MAX_TOOL_ITEMS);
+    expect(skills[0].description).toHaveLength(MAX_TEXT_CHARS);
+    expect(await getExperience()).toHaveLength(MAX_TOOL_ITEMS);
+    expect(await getEducation()).toHaveLength(MAX_TOOL_ITEMS);
+  });
+
+  it("get_about clips a long bio and summary", async () => {
+    const long = "z".repeat(MAX_TEXT_CHARS * 2);
+    await PersonalDetails.create({
+      name: "Jamil",
+      picture: "p",
+      title: "Dev",
+      description: long,
+      birthDate: new Date("1995-05-05"),
+      address: "a",
+      email: "e@example.com",
+      phone: "1",
+      nationality: "n",
+      study: "s",
+      degree: "d",
+      interest: "i",
+      freelance: "f",
+    });
+    await Summary.create({ title: "t", subtitle: "s", description: long, picture: "x" });
+    const about = await getAbout();
+    expect(about.description).toHaveLength(MAX_TEXT_CHARS);
+    expect(about.summary).toHaveLength(MAX_TEXT_CHARS);
   });
 });
