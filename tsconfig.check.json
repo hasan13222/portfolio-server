@@ -1,6 +1,8 @@
 {
   // Typecheck src and tests together; the build (tsconfig.json) only compiles src.
+  // Tests and vitest.config.ts run under Vitest, which loads ES modules directly, so this check
+  // uses bundler-style resolution. `npx tsc -p tsconfig.json --noEmit` checks src as Node loads it.
   "extends": "./tsconfig.json",
-  "compilerOptions": { "rootDir": ".", "noEmit": true },
+  "compilerOptions": { "rootDir": ".", "noEmit": true, "module": "preserve", "moduleResolution": "bundler" },
   "include": ["src", "tests", "vitest.config.ts"]
 }
