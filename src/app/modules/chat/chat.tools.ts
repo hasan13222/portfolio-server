@@ -1,4 +1,5 @@
 import type { ToolSet } from "ai" with { "resolution-mode": "import" };
+import { tool } from "ai";
 import { z } from "zod";
 import { personalDetailsServies } from "../about/about.service";
 import { dashboardServies } from "../dashboard/dashboard.service";

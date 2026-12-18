@@ -12,6 +12,10 @@ process.env.SMTP_USER = "site@example.com";
 process.env.SMTP_PASS = "app-password";
 process.env.CONTACT_TO_EMAIL = "owner@example.com";
 process.env.CONTACT_FROM_NAME = "Portfolio";
+// Blank, so the developer's real .env (dotenv never overrides a set variable) can't leak into tests
+// and no test can reach a real provider.
+process.env.CHAT_MODEL = "";
+process.env.GOOGLE_GENERATIVE_AI_API_KEY = "";
 
 let mongo: MongoMemoryServer;
 
