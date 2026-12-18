@@ -1,6 +1,4 @@
 import type { LanguageModel } from "ai" with { "resolution-mode": "import" };
-import { google } from "@ai-sdk/google";
-import { createProviderRegistry, type LanguageModel } from "ai";
 import { StatusCodes } from "http-status-codes";
 import config from "../../config";
 import AppError from "../../errors/AppError";
