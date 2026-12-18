@@ -1,4 +1,4 @@
-import { generateText, isStepCount, type LanguageModel } from "ai";
+import type { LanguageModel } from "ai" with { "resolution-mode": "import" };
 import { StatusCodes } from "http-status-codes";
 import AppError from "../../errors/AppError";
 import { getChatModel } from "./chat.model-registry";
@@ -15,10 +15,13 @@ export const CHAT_SYSTEM_PROMPT = `You are the assistant on Jamil Hasan's portfo
 export const CHAT_FALLBACK_REPLY =
   "Sorry, I couldn't put an answer together for that. Try asking another way, or use the contact form to reach Jamil directly.";
 
-const answer = async (messages: ChatMessage[], model: LanguageModel = getChatModel()) => {
+const answer = async (messages: ChatMessage[], model?: LanguageModel) => {
+  // ES module only: loaded with import() (see chat.model-registry.ts).
+  const { generateText, isStepCount } = await import("ai");
+  const chatModel = model ?? (await getChatModel());
   try {
     const result = await generateText({
-      model,
+      model: chatModel,
       instructions: CHAT_SYSTEM_PROMPT,
       messages,
       tools: chatTools,

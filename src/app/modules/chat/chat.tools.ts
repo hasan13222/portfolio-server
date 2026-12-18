@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import type { ToolSet } from "ai" with { "resolution-mode": "import" };
 import { z } from "zod";
 import { personalDetailsServies } from "../about/about.service";
 import { dashboardServies } from "../dashboard/dashboard.service";
@@ -97,36 +97,38 @@ export const getAbout = async () => {
   };
 };
 
+// Plain tool objects (what the SDK's tool() helper returns), so this file needs no runtime import
+// of the ES-module-only `ai` package (see chat.model-registry.ts).
 export const chatTools = {
-  get_projects: tool({
+  get_projects: {
     description:
       "List the projects shown on the portfolio: name, description, features, live link and code link. Optionally filter by a keyword such as a technology or topic.",
     inputSchema: z.object({
       keyword: z.string().max(100).optional().describe("Optional word to filter by, e.g. 'React' or 'e-commerce'"),
     }),
     execute: getProjects,
-  }),
-  get_skills: tool({
+  },
+  get_skills: {
     description: "List skills and technologies with their type (e.g. frontend, backend, tools) and a short description.",
     inputSchema: z.object({
       type: z.string().max(50).optional().describe("Optional skill type to filter by"),
     }),
     execute: getSkills,
-  }),
-  get_experience: tool({
+  },
+  get_experience: {
     description: "List work experience: company, designation, start date and end date ('Present' if current).",
     inputSchema: z.object({}),
     execute: getExperience,
-  }),
-  get_education: tool({
+  },
+  get_education: {
     description: "List education: institution, course, start date and end date.",
     inputSchema: z.object({}),
     execute: getEducation,
-  }),
-  get_about: tool({
+  },
+  get_about: {
     description:
       "Profile summary: name, title, bio, nationality, study, degree, interests, freelance availability and the site headline.",
     inputSchema: z.object({}),
     execute: getAbout,
-  }),
-};
+  },
+} satisfies ToolSet;
