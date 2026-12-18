@@ -1,21 +1,19 @@
 import app from './app';
-import appConfig from './app/config';
+import config from './app/config';
 import mongoose from 'mongoose';
 import { Server } from 'http';
 
-// Read by Vercel at build time: allow up to 60 s per request (the chat's model calls can be slow).
-// The chat stops itself sooner (CHAT_TIMEOUT_MS in chat.service.ts).
-export const config = { maxDuration: 60 };
-
+// No exports here: Vercel treats an entry file with exports as a function handler instead of
+// starting this Express server, and every route fails (FUNCTION_INVOCATION_FAILED).
 let server: Server;
 main().catch((err) => console.log(err));
 
 async function main() {
   try {
-    await mongoose.connect(appConfig.database_url as string);
+    await mongoose.connect(config.database_url as string);
 
-    server = app.listen(appConfig.port, () => {
-      console.log(`Portfolio is listening on port ${appConfig.port}`);
+    server = app.listen(config.port, () => {
+      console.log(`Portfolio is listening on port ${config.port}`);
     });
   } catch (error) {
     console.log({

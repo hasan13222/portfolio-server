@@ -16,8 +16,8 @@ export const CHAT_FALLBACK_REPLY =
   "Sorry, I couldn't put an answer together for that. Try asking another way, or use the contact form to reach Jamil directly.";
 
 /*
- * Longest wait for the whole answer, all steps included. Below the Vercel function limit
- * (maxDuration in src/server.ts) and the site widget's 30 s cutoff, so a slow provider gets
+ * Longest wait for the whole answer, all steps included. Keep it below the Vercel function limit
+ * (Project Settings → Functions → Max Duration) and the site widget's 30 s cutoff, so a slow provider gets
  * our own 503 (with CORS headers) instead of a gateway timeout the browser reports as CORS.
  */
 export const CHAT_TIMEOUT_MS = 25_000;
