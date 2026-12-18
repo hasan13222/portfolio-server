@@ -6,8 +6,7 @@ import { chatServices } from "./chat.service";
 import { chatRequestSchema } from "./chat.validation";
 
 const ask = catchAsync(async (req: Request, res: Response) => {
-  const { messages } = chatRequestSchema.parse(req.body);
-  console.log("messages", messages)
+  const { messages } = chatRequestSchema.parse(req.body)
   const data = await chatServices.answer(messages);
   sendResponse(res, { status: StatusCodes.OK, message: "OK", data });
 });
