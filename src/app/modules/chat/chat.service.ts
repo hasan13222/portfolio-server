@@ -36,7 +36,6 @@ const answer = async (messages: ChatMessage[], model: LanguageModel = getChatMod
       totalTokens,
     })
     const reply = result.text.trim()
-    console.log("chat: reply", { reply })
     return { reply: reply || CHAT_FALLBACK_REPLY }
   } catch (err) {
     // Provider errors (quota used up, network, bad key) shouldn't leak details to visitors.
