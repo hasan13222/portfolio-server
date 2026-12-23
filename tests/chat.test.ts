@@ -191,9 +191,9 @@ describe("chat tools", () => {
       description: "Node API",
       features: "auth",
       live_link: "https://live.example",
-      code_link: "https://code.example",
     });
-    expect(all[0]).toMatchObject({ features: null, code_link: null });
+    expect(all[0]).toMatchObject({ features: null });
+    expect(all[0]).not.toHaveProperty("code_link");
     expect((await getProjects({ keyword: "REACT" })).map((p) => p.name)).toEqual(["A"]);
     expect((await getProjects({ keyword: "auth" })).map((p) => p.name)).toEqual(["B"]);
   });

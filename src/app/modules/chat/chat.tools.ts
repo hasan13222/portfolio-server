@@ -40,7 +40,6 @@ export const getProjects = async ({ keyword }: { keyword?: string }) => {
     description: p.description,
     features: p.features ?? null,
     live_link: p.live_link,
-    code_link: p.code_link ?? null,
   }));
   // Filter on the full text, then cap and clip what the model sees.
   const matches = keyword
@@ -102,7 +101,7 @@ export const getAbout = async () => {
 export const chatTools = {
   get_projects: {
     description:
-      "List the projects shown on the portfolio: name, description, features, live link and code link. Optionally filter by a keyword such as a technology or topic.",
+      "List the projects shown on the portfolio: name, description, features and live link. Optionally filter by a keyword such as a technology or topic.",
     inputSchema: z.object({
       keyword: z.string().max(100).optional().describe("Optional word to filter by, e.g. 'React' or 'e-commerce'"),
     }),
